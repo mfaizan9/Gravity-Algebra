@@ -59,6 +59,18 @@
   /* --------------------------------------------------------------------
      MathJax helpers -- serialize typeset calls onto the startup promise.
      -------------------------------------------------------------------- */
+
+  // MathJax makes every <mjx-container> focusable (tabindex="0") so keyboard
+  // users can open its context menu. That would put every symbol (F, G, M1, ...)
+  // in the Tab order. We only want the three coefficient controls tabbable, so
+  // drop the math pieces out of the sequential tab order. This does NOT disable
+  // the right-click "Show Math As..." menu -- that works regardless of tabindex.
+  function stripMathTabstops(root) {
+    (root || document).querySelectorAll("mjx-container[tabindex]").forEach(function (el) {
+      el.setAttribute("tabindex", "-1");
+    });
+  }
+
   function typeset(elements) {
     if (!(window.MathJax && MathJax.startup && MathJax.startup.promise)) {
       // MathJax not ready yet; try again shortly.
@@ -67,6 +79,7 @@
     }
     MathJax.startup.promise = MathJax.startup.promise
       .then(function () { return MathJax.typesetPromise(elements); })
+      .then(function () { stripMathTabstops(document); })
       .catch(function (err) { console.error("MathJax typeset error:", err); });
   }
 
@@ -338,6 +351,13 @@
     });
 
     render();
+
+    // Also strip tab stops off the STATIC equations (the reference formula and
+    // the fixed glyphs), which MathJax auto-typesets during its own startup
+    // rather than through our typeset() helper.
+    if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
+      MathJax.startup.promise.then(function () { stripMathTabstops(document); });
+    }
 
     // The masthead dispatches a bubbling, composed "sim-reset" CustomEvent.
     document.addEventListener("sim-reset", reset);
